@@ -281,7 +281,7 @@ export function chunkText(text: string, maxChunk = 450): string[] {
       out.push(tok);
       continue;
     }
-    const sentences = tok.match(/[^.!?…؟!;\n]+[.!?…؟!;]*\s*/g) ?? [tok];
+    const sentences = tok.match(/[^.!?…؟;\n]*[.!?…؟;]+\s*|[^.!?…؟;\n]+/g) ?? [tok];
     let cur = "";
     const flush = () => {
       if (cur.trim()) out.push(cur);
