@@ -669,12 +669,19 @@ async function runEngine(
   // متن‌های غیرلاتین در URL چند برابر جا می‌گیرند؛ برای گوگل تکه‌ها کوچک‌تر می‌شوند
   const nonLatin = (text.match(/[^\u0000-\u00FF]/g) || []).length;
   const googleChunkSize = nonLatin > text.length * 0.3 ? 400 : GOOGLE_CHUNK;
+  // MyMemory سقف ورودی را (طبق مستندات) بر حسب بایت حساب می‌کند، نه کاراکتر؛
+  // فارسی/عربی ۲ بایت و چینی/ژاپنی/کره‌ای ۳ بایت در هر نویسه‌اند، پس تکه‌ها کوچک‌تر می‌شوند
+  const avgBytes = Math.max(
+    1,
+    new TextEncoder().encode(text).length / Math.max(1, text.length)
+  );
+  const myMemorySize = Math.max(80, Math.floor(MYMEMORY_CHUNK / avgBytes));
   const chunkSize =
     engine === "google"
       ? googleChunkSize
       : engine === "custom"
         ? CUSTOM_CHUNK
-        : MYMEMORY_CHUNK;
+        : myMemorySize;
   const parts = chunkText(text, chunkSize);
   const total = parts.filter((p) => !/^\n+$/.test(p)).length || 1;
   opts.onProgress?.(0, total);
