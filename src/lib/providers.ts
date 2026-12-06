@@ -663,6 +663,69 @@ async function providerTranslateImpl(
 }
 
 /** تست اتصال: یک ترجمه خیلی کوتاه با مدل مشخص؛ زمان پاسخ را برمی‌گرداند */
+/** اطلاعات واقعی سهمیه/موجودی کلید — فقط سرویس‌هایی که API رسمی‌اش را دارند */
+export interface KeyQuota {
+  usage: number | null;
+  limit: number | null;
+  remaining: number | null;
+  freeDaily: { limit: number; used: number; remaining: number } | null;
+  balance: number | null;
+  currency: string;
+}
+
+export function quotaSupported(providerId: string): boolean {
+  return providerId === "openrouter" || providerId === "deepseek";
+}
+
+export async function fetchKeyQuota(s: ApiSettings, signal?: AbortSignal): Promise<KeyQuota> {
+  const key = (s.keys[s.provider] ?? "").trim();
+  if (!key) throw new ProviderError("unauthorized", "no key");
+  const sig = signal ?? timeoutSignalMs(15000);
+  if (s.provider === "openrouter") {
+    const res = await fetch("https://openrouter.ai/api/v1/key", {
+      headers: { Authorization: `Bearer ${key}` },
+      signal: sig,
+    });
+    if (!res.ok) throw new ProviderError(kindFromStatus(res.status), `HTTP ${res.status}`);
+    const j: any = await res.json().catch(() => null);
+    const d = j?.data;
+    if (!d) throw new ProviderError("network", "bad quota response");
+    const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
+    const fd = d.free_model_daily_requests;
+    return {
+      usage: num(d.usage),
+      limit: num(d.limit),
+      remaining: num(d.limit_remaining),
+      freeDaily:
+        fd && typeof fd.limit === "number"
+          ? { limit: fd.limit, used: typeof fd.used === "number" ? fd.used : 0, remaining: typeof fd.remaining === "number" ? fd.remaining : 0 }
+          : null,
+      balance: null,
+      currency: "USD",
+    };
+  }
+  if (s.provider === "deepseek") {
+    const res = await fetch("https://api.deepseek.com/user/balance", {
+      headers: { Authorization: `Bearer ${key}` },
+      signal: sig,
+    });
+    if (!res.ok) throw new ProviderError(kindFromStatus(res.status), `HTTP ${res.status}`);
+    const j: any = await res.json().catch(() => null);
+    const info = Array.isArray(j?.balance_infos) ? j.balance_infos[0] : null;
+    const bal = info ? Number.parseFloat(String(info.total_balance)) : NaN;
+    if (!info || !Number.isFinite(bal)) throw new ProviderError("network", "bad balance response");
+    return {
+      usage: null,
+      limit: null,
+      remaining: null,
+      freeDaily: null,
+      balance: bal,
+      currency: String(info.currency || "USD"),
+    };
+  }
+  throw new ProviderError("network", "quota not supported");
+}
+
 export async function testProvider(
   settings: ApiSettings,
   signal?: AbortSignal,
