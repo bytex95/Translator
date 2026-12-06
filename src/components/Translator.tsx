@@ -845,6 +845,8 @@ export default function Translator({
       setDict(undefined);
       return;
     }
+    // با کلید AI (پولی) ترجمهٔ خودکارِ حین تایپ نمی‌شود؛ فقط با دکمه / Ctrl+Enter
+    if ((engine === "custom" || engine === "auto") && hasActiveKey(api)) return;
     const tm = setTimeout(() => {
       void doTranslate(undefined, undefined, undefined, false);
     }, 900);
