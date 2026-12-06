@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import {
   Check,
   Download,
+  Plus,
   ExternalLink,
   RotateCcw,
   Settings,
@@ -60,6 +61,9 @@ const SIZES: { id: UiSize; label: "size_small" | "size_medium" | "size_large" | 
   { id: "large", label: "size_large" },
   { id: "xlarge", label: "size_xlarge" },
 ];
+
+/** رنگ‌های آمادهٔ تأکید؛ اولی همان طلایی پیش‌فرض است */
+const ACCENTS: string[] = ["#ddb254", "#14b8a6", "#3b82f6", "#8b5cf6", "#ef4444", "#22c55e", "#f97316", "#ec4899"];
 
 const DARK_THEMES: { id: DarkTheme; label: "theme_forest" | "theme_midnight" | "theme_grape" | "theme_wine"; surface: string; accent: string }[] = [
   { id: "forest", label: "theme_forest", surface: "#0b2422", accent: "#ddb254" },
@@ -220,6 +224,7 @@ export default function SettingsPage({ prefs, onPrefs, onBack, notify }: Setting
     for (const px of [srcPrefix, tgtPrefix]) voices[px] = { ...getVoicePref(px) };
     snapRef.current = { prefs, lang, auto, saveHist, voices };
   }
+  const isCustomAccent = !!prefs.accent && !ACCENTS.includes(prefs.accent);
   const doSave = () => onBack();
   const doCancel = () => {
     const snap = snapRef.current;
@@ -235,7 +240,7 @@ export default function SettingsPage({ prefs, onPrefs, onBack, notify }: Setting
     onBack();
   };
   const doReset = () => {
-    onPrefs({ font: "vazir", fontId: null, size: "medium", theme: "forest", darkTheme: "forest" });
+    onPrefs({ font: "vazir", fontId: null, size: "medium", theme: "forest", darkTheme: "forest", accent: null });
     setLang("fa");
     setAuto(true);
     store.set("salam-tr-auto", "1");
@@ -564,6 +569,66 @@ export default function SettingsPage({ prefs, onPrefs, onBack, notify }: Setting
               </span>
               <CheckMark on={prefs.theme === "auto"} />
             </button>
+          </div>
+
+          {/* رنگ تأکید سفارشی */}
+          <div className="mt-3 border-t border-pine-900/8 pt-3 dark:border-white/10">
+            <div className="mb-2.5 flex flex-wrap items-baseline gap-x-2 px-1">
+              <span className="text-[13px] font-black text-pine-950 dark:text-white">{t("accent_title")}</span>
+              <span className="text-[11px] font-medium text-pine-950/45 dark:text-white/45">{t("accent_sub")}</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2.5 px-1">
+              {ACCENTS.map((hex) => {
+                const on = prefs.accent === hex;
+                return (
+                  <button
+                    key={hex}
+                    type="button"
+                    aria-label={t("accent_title")}
+                    aria-pressed={on}
+                    onClick={() => onPrefs({ ...prefs, accent: hex })}
+                    className="h-[34px] w-[34px] shrink-0 rounded-full transition active:scale-95"
+                    style={{
+                      background: hex,
+                      boxShadow: on ? `0 0 0 2px #fff, 0 0 0 4.5px ${hex}` : "inset 0 0 0 1px rgba(0,0,0,0.08)",
+                    }}
+                  />
+                );
+              })}
+              <label
+                className="relative grid h-[34px] w-[34px] shrink-0 cursor-pointer place-items-center rounded-full text-white transition active:scale-95"
+                style={{
+                  background: isCustomAccent
+                    ? (prefs.accent as string)
+                    : "conic-gradient(#ef4444,#f59e0b,#22c55e,#3b82f6,#8b5cf6,#ef4444)",
+                  boxShadow: isCustomAccent
+                    ? `0 0 0 2px #fff, 0 0 0 4.5px ${prefs.accent}`
+                    : "inset 0 0 0 1px rgba(0,0,0,0.08)",
+                }}
+                title={t("accent_custom")}
+              >
+                <Plus className="h-4 w-4 drop-shadow" strokeWidth={3} />
+                <input
+                  type="color"
+                  value={prefs.accent ?? "#ddb254"}
+                  onChange={(e) => onPrefs({ ...prefs, accent: e.target.value })}
+                  className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                  aria-label={t("accent_custom")}
+                />
+              </label>
+              <button
+                type="button"
+                onClick={() => onPrefs({ ...prefs, accent: null })}
+                aria-pressed={prefs.accent === null}
+                title={t("accent_default")}
+                className="h-[34px] w-[34px] shrink-0 rounded-full transition active:scale-95"
+                style={{
+                  background: "linear-gradient(135deg,#ddb254 50%,#64748b 50%)",
+                  boxShadow:
+                    prefs.accent === null ? "0 0 0 2px #fff, 0 0 0 4.5px #94a3b8" : "inset 0 0 0 1px rgba(0,0,0,0.08)",
+                }}
+              />
+            </div>
           </div>
         </Section>
 
