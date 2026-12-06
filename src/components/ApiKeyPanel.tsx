@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
   AlertTriangle,
   Check,
+  Copy,
   ExternalLink,
   Eye,
   EyeOff,
@@ -10,6 +11,7 @@ import {
   Loader2,
   Pencil,
   PlugZap,
+  RefreshCw,
   Search,
   ShieldCheck,
   Sparkles,
@@ -22,7 +24,9 @@ import {
   ProviderError,
   TONES,
   detectMoreProvider,
+  fetchKeyQuota,
   fetchModels,
+  quotaSupported,
   orderModelsWithBroken,
   brokenModelIds,
   providerById,
@@ -30,6 +34,7 @@ import {
   shortModel,
   testProvider,
   type ApiSettings,
+  type KeyQuota,
   type ModelInfo,
   type ProviderChoice,
 } from "../lib/providers";
@@ -80,6 +85,10 @@ export default function ApiKeyPanel({ settings, onChange, notify }: Props) {
   const [show, setShow] = useState(false);
   const [testing, setTesting] = useState(false);
   const [okMs, setOkMs] = useState<number | null>(null);
+  const [quota, setQuota] = useState<KeyQuota | null>(null);
+  const [quotaBusy, setQuotaBusy] = useState(false);
+  const [quotaErr, setQuotaErr] = useState(false);
+  const quotaAbortRef = useRef<AbortController | null>(null);
 
   const [models, setModels] = useState<ModelInfo[]>([]);
   const [loadingModels, setLoadingModels] = useState(false);
@@ -96,6 +105,8 @@ export default function ApiKeyPanel({ settings, onChange, notify }: Props) {
   const testGenRef = useRef(0);
   const keyDraftRef = useRef("");
   keyDraftRef.current = keyDraft;
+
+  const money = (v: number): string => n(v % 1 === 0 ? String(v) : v.toFixed(2));
 
   const draft = (key = keyDraft): ApiSettings => ({
     provider: provider.id,
@@ -174,6 +185,47 @@ export default function ApiKeyPanel({ settings, onChange, notify }: Props) {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [provider.id]);
+
+  /** سهمیهٔ واقعی کلید؛ فقط برای سرویس‌هایی که API رسمی‌اش را دارند */
+  const loadQuota = async () => {
+    if (!quotaSupported(provider.id) || !savedKey) return;
+    quotaAbortRef.current?.abort();
+    const ctrl = new AbortController();
+    quotaAbortRef.current = ctrl;
+    setQuotaBusy(true);
+    setQuotaErr(false);
+    try {
+      const q = await fetchKeyQuota(
+        { provider: provider.id, keys: settings.keys, models: settings.models, tone: settings.tone },
+        ctrl.signal
+      );
+      if (ctrl.signal.aborted) return;
+      if (q.usage === null && q.remaining === null && q.freeDaily === null && q.balance === null) {
+        setQuota(null);
+        setQuotaErr(true);
+      } else {
+        setQuota(q);
+      }
+    } catch {
+      if (!ctrl.signal.aborted) {
+        setQuota(null);
+        setQuotaErr(true);
+      }
+    } finally {
+      if (!ctrl.signal.aborted) setQuotaBusy(false);
+    }
+  };
+
+  useEffect(() => {
+    if (verified && savedKey && quotaSupported(provider.id)) {
+      void loadQuota();
+    } else {
+      setQuota(null);
+      setQuotaErr(false);
+    }
+    return () => quotaAbortRef.current?.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [provider.id, verified, savedKey]);
 
   const pickProvider = (id: ProviderChoice) => {
     if (id === MORE) {
@@ -276,6 +328,14 @@ export default function ApiKeyPanel({ settings, onChange, notify }: Props) {
       if (stale()) return;
       setOkMs(ms);
       setVerified(true);
+      // کلیدِ تأییدشده همان لحظه ذخیره می‌شود تا با تعویض سرویس پاک نشود؛
+      // مدلی که تست با آن قبول شد هم همراهش می‌نشیند
+      onChange({
+        provider: pid,
+        keys: { ...settings.keys, [pid]: keyAtStart.trim() },
+        models: { ...settings.models, [pid]: candidate },
+        tone: settings.tone,
+      });
       notify(t("n_api_ok", { ms: n(ms) }), "success");
     } catch (e) {
       setVerified(false);
@@ -314,6 +374,29 @@ export default function ApiKeyPanel({ settings, onChange, notify }: Props) {
     setLive(null);
     setSelected("");
     notify(t("n_api_removed"), "info");
+  };
+
+  /** کپی دقیقِ کلید ذخیره‌شده — فقط خود کلید، بدون هیچ متن اضافه */
+  const copyKey = async () => {
+    if (!savedKey) return;
+    let ok = false;
+    try {
+      await navigator.clipboard.writeText(savedKey);
+      ok = true;
+    } catch {
+      const ta = document.createElement("textarea");
+      ta.value = savedKey;
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        ok = document.execCommand("copy");
+      } catch {
+        ok = false;
+      }
+      ta.remove();
+    }
+    if (ok) notify(t("n_key_copied"), "success");
+    else notify(t("n_copy_failed"), "error");
   };
 
   const changeKey = () => {
@@ -487,6 +570,16 @@ export default function ApiKeyPanel({ settings, onChange, notify }: Props) {
                 <span className="text-[11px] font-bold text-emerald-600/80 dark:text-emerald-400/80">({n(okMs)} ms)</span>
               )}
               <span className="ms-auto flex items-center gap-1">
+                {savedKey && (
+                  <button
+                    type="button"
+                    onClick={() => void copyKey()}
+                    className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[12px] font-black text-ink/60 transition hover:bg-pine-950/5 hover:text-pine-950 dark:text-white/60 dark:hover:bg-white/10 dark:hover:text-white"
+                  >
+                    <Copy className="h-3.5 w-3.5" />
+                    {t("api_copy")}
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={changeKey}
@@ -556,6 +649,92 @@ export default function ApiKeyPanel({ settings, onChange, notify }: Props) {
             </>
           )}
         </div>
+
+        {/* سهمیهٔ واقعی کلید (فقط OpenRouter و DeepSeek) */}
+        {verified && quotaSupported(provider.id) && (
+          <div className="mt-3 rounded-2xl bg-pine-950/[0.03] p-3.5 ring-1 ring-pine-900/10 dark:bg-white/5 dark:ring-white/10">
+            <div className="mb-2 flex items-center gap-2">
+              <span className="text-[13px] font-black">{t("quota_title")}</span>
+              <span className="text-[11px] font-medium text-ink/45 dark:text-white/45">
+                {t("quota_from", { provider: provider.name })}
+              </span>
+              <button
+                type="button"
+                onClick={() => void loadQuota()}
+                disabled={quotaBusy}
+                aria-label={t("quota_retry")}
+                className="ms-auto grid h-8 w-8 place-items-center rounded-lg text-ink/50 transition hover:bg-pine-950/5 hover:text-pine-950 disabled:opacity-50 dark:text-white/50 dark:hover:bg-white/10 dark:hover:text-white"
+              >
+                <RefreshCw className={cn("h-4 w-4", quotaBusy && "animate-spin")} />
+              </button>
+            </div>
+            {quotaBusy && !quota ? (
+              <p className="flex items-center gap-2 py-1 text-[12px] font-bold text-ink/50 dark:text-white/50">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                {t("quota_loading")}
+              </p>
+            ) : quotaErr ? (
+              <p className="flex items-center gap-2 py-1 text-[12px] font-bold text-red-500">
+                {t("quota_error")}
+                <button type="button" onClick={() => void loadQuota()} className="underline underline-offset-4">
+                  {t("quota_retry")}
+                </button>
+              </p>
+            ) : quota ? (
+              <div className="space-y-2 text-[12.5px]">
+                {provider.id === "openrouter" && (
+                  <>
+                    {quota.usage !== null && (
+                      <>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-ink/55 dark:text-white/55">{t("quota_usage")}</span>
+                          <span className="font-bold">
+                            {quota.limit !== null
+                              ? `${money(quota.usage)} ${t("quota_of")} ${money(quota.limit)} ${t("quota_usd")}`
+                              : `${money(quota.usage)} ${t("quota_usd")} • ${t("quota_unlimited")}`}
+                          </span>
+                        </div>
+                        {quota.limit !== null && quota.limit > 0 && (
+                          <div className="h-2 overflow-hidden rounded-full bg-pine-950/10 dark:bg-white/10">
+                            <div
+                              className="h-full rounded-full bg-gold-400"
+                              style={{ width: `${Math.min(100, Math.max(0, (quota.usage / quota.limit) * 100))}%` }}
+                            />
+                          </div>
+                        )}
+                      </>
+                    )}
+                    {quota.remaining !== null && (
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-ink/55 dark:text-white/55">{t("quota_remaining")}</span>
+                        <span className="font-black text-emerald-600 dark:text-emerald-400">
+                          {money(quota.remaining)} {t("quota_usd")}
+                        </span>
+                      </div>
+                    )}
+                    {quota.freeDaily && (
+                      <div className="flex items-center justify-between gap-2 border-t border-pine-900/8 pt-2 dark:border-white/10">
+                        <span className="text-ink/55 dark:text-white/55">{t("quota_free_daily")}</span>
+                        <span className="font-bold">
+                          {n(quota.freeDaily.used)} {t("quota_of")} {n(quota.freeDaily.limit)} — {t("quota_remaining")}:{" "}
+                          <span className="font-black text-emerald-600 dark:text-emerald-400">{n(quota.freeDaily.remaining)}</span>
+                        </span>
+                      </div>
+                    )}
+                  </>
+                )}
+                {provider.id === "deepseek" && quota.balance !== null && (
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-ink/55 dark:text-white/55">{t("quota_balance")}</span>
+                    <span className="font-black text-emerald-600 dark:text-emerald-400">
+                      {money(quota.balance)} {quota.currency === "CNY" ? t("quota_cny") : quota.currency === "USD" ? t("quota_usd") : quota.currency}
+                    </span>
+                  </div>
+                )}
+              </div>
+            ) : null}
+          </div>
+        )}
 
         {/* مرحله ۳: انتخاب مدل (فقط بعد از تأیید کلید) */}
         <AnimatePresence initial={false}>
@@ -636,7 +815,16 @@ export default function ApiKeyPanel({ settings, onChange, notify }: Props) {
                           <button
                             key={m.id}
                             type="button"
-                            onClick={() => setSelected(m.id)}
+                            onClick={() => {
+                              setSelected(m.id);
+                              // انتخاب مدل هم مثل کلید، با تعویض سرویس نباید بپرد
+                              if (verified && savedKey) {
+                                onChange({
+                                  ...settings,
+                                  models: { ...settings.models, [provider.id]: m.id },
+                                });
+                              }
+                            }}
                             aria-pressed={active}
                             title={m.id}
                             className={cn(
