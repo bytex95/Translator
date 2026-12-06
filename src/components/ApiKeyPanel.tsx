@@ -305,8 +305,8 @@ export default function ApiKeyPanel({ settings, onChange, notify }: Props) {
       const model = await loadModels(s, settings.models[pid] ?? "", pid);
       if (!model || stale()) return;
       // ۲) بعد با مدلی که واقعاً وجود دارد، یک ترجمه کوتاه تست کن؛
-      // اگر آن مدل مرده بود، با مدل‌های بعدی هم امتحان می‌شود (تا ۳ تلاش)
-      // تا کلید سالم قربانی یک مدل بازنشسته نشود
+      // اگر آن مدل مرده یا موقتاً محدود (429) بود، با مدل‌های بعدی هم
+      // امتحان می‌شود (تا ۳ تلاش) تا کلید سالم قربانی یک مدل نشود
       let candidate = model;
       let ms = 0;
       const tried = new Set<string>();
@@ -315,7 +315,12 @@ export default function ApiKeyPanel({ settings, onChange, notify }: Props) {
           ms = await testProvider(s, testCtrl.signal, candidate);
           break;
         } catch (e) {
-          if (!(e instanceof ProviderError) || e.kind !== "model" || attempt === 2) throw e;
+          if (
+            !(e instanceof ProviderError) ||
+            (e.kind !== "model" && e.kind !== "ratelimit") ||
+            attempt === 2
+          )
+            throw e;
           tried.add(candidate);
           const rest = modelIdsRef.current.filter(
             (id) => !tried.has(id) && !brokenModelIds(pid).has(id)
