@@ -370,6 +370,14 @@ function kindFromStatus(status: number): ProviderErrorKind {
   return "generic";
 }
 
+/** خطای ۴۰۰ فقط وقتی «مدل» حساب می‌شه که واقعاً مدل پیدا نشده یا حذف شده؛
+    نه خطای پارامتر مثل max_tokens که اسم «model» هم تو پیامش هست */
+function isModelError(status: number, msg: string): boolean {
+  if (status !== 400) return false;
+  if (/max_tokens|max_completion_tokens|context|tokens?\b/i.test(msg)) return false;
+  return /model.*(not[ _]found|does not exist|decommission|deprecat|not supported|unknown|invalid)|(invalid|unknown|unsupported) model|not a valid model|no such model/i.test(msg);
+}
+
 /* ---------------- پرامپت ترجمه ---------------- */
 
 const LANG_NAMES: Record<string, string> = {
@@ -557,7 +565,7 @@ async function chatCompletion(
   );
   if (!res.ok) {
     const msg = await readError(res);
-    const kind = res.status === 400 && /model/i.test(msg) ? "model" : kindFromStatus(res.status);
+    const kind = isModelError(res.status, msg) ? "model" : kindFromStatus(res.status);
     throw new ProviderError(kind, msg);
   }
   const data = await res.json().catch(() => null);
@@ -835,7 +843,7 @@ async function providerChatImpl(
   );
   if (!res.ok) {
     const msg = await readError(res);
-    const kind = res.status === 400 && /model/i.test(msg) ? "model" : kindFromStatus(res.status);
+    const kind = isModelError(res.status, msg) ? "model" : kindFromStatus(res.status);
     throw new ProviderError(kind, msg);
   }
 
