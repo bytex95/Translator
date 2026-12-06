@@ -106,6 +106,7 @@ export const dict = {
   /* ---------- کلید اختصاصی (مدل‌های هوش مصنوعی) ---------- */
   api_desc_on: { fa: "{provider} • {model}", en: "{provider} • {model}" , zh: "{provider} • {model}", ru: "{provider} • {model}" },
   api_panel_title: { fa: "ترجمه با مدل‌های هوش مصنوعی", en: "Translate with AI models" , zh: "用 AI 模型翻译", ru: "Перевод моделями ИИ" },
+  api_close_panel: { fa: "بستن پنل", en: "Close panel", zh: "关闭面板", ru: "Закрыть панель" },
   api_panel_desc: {
     fa: "اگر کلید API یکی از این سرویس‌ها را داری، واردش کن تا با مدل انتخابی‌ات ترجمه شود. ترجمه‌های هوش مصنوعی معمولاً روان‌تر و طبیعی‌ترند.",
     en: "If you have an API key for one of these services, enter it to translate with the model of your choice. AI translations are usually more natural and fluent.",
@@ -245,6 +246,7 @@ export const dict = {
   dl_pdf_sub: { fa: "کارت تصویری ترجمه", en: "Translation image card", zh: "译文图片卡片", ru: "Карточка перевода с изображением" },
   dl_txt: { fa: "دانلود TXT", en: "Download TXT", zh: "下载 TXT", ru: "Скачать TXT" },
   dl_txt_sub: { fa: "فایل متنی ساده", en: "Plain text file", zh: "纯文本文件", ru: "Обычный текстовый файл" },
+  dl_png: { fa: "عکس (PNG)", en: "Image (PNG)", zh: "图片 (PNG)", ru: "Картинка (PNG)" },
   pdf_subtitle: { fa: "ترجمه سریع و دقیق", en: "Fast & accurate translation" , zh: "快速准确的翻译", ru: "Быстрый и точный перевод" },
   pdf_translation: { fa: "ترجمه", en: "Translation" , zh: "译文", ru: "Перевод" },
   pdf_source_lang: { fa: "زبان مبدأ", en: "Source language" , zh: "源语言", ru: "Исходный язык" },
@@ -254,6 +256,8 @@ export const dict = {
   pdf_page: { fa: "صفحه {a} از {b}", en: "Page {a} of {b}" , zh: "第 {a} 页，共 {b} 页", ru: "Страница {a} из {b}" },
   n_pdf_done: { fa: "فایل PDF ترجمه دانلود شد", en: "Translation PDF downloaded" , zh: "译文 PDF 已下载", ru: "PDF перевода скачан" },
   n_pdf_err: { fa: "ساخت PDF ناموفق بود؛ دوباره تلاش کن", en: "Couldn't create the PDF; please try again" , zh: "无法创建 PDF，请重试", ru: "Не удалось создать PDF; попробуйте ещё раз" },
+  n_png_done: { fa: "عکس ترجمه دانلود شد", en: "Translation image downloaded", zh: "译文图片已下载", ru: "Картинка перевода скачана" },
+  n_png_err: { fa: "ساخت عکس ناموفق بود؛ دوباره تلاش کن", en: "Couldn't create the image; please try again", zh: "无法创建图片，请重试", ru: "Не удалось создать картинку; попробуйте ещё раз" },
   n_pdf_stale: { fa: "متن عوض شده است؛ اول دوباره ترجمه کن، بعد PDF بگیر", en: "The text has changed; translate again before exporting the PDF" , zh: "文本已更改，请先重新翻译再导出 PDF", ru: "Текст изменился; сначала переведите заново, затем экспортируйте PDF" },
 
   /* ---------- اعلان‌ها ---------- */
@@ -362,6 +366,10 @@ export const dict = {
   theme_wine: { fa: "یاقوت", en: "Ruby", zh: "红宝石", ru: "Рубин" },
   theme_light: { fa: "صدف", en: "Pearl", zh: "珍珠", ru: "Жемчуг" },
   theme_auto: { fa: "خودکار (سیستم)", en: "Auto (system)", zh: "自动（系统）", ru: "Авто (система)" },
+  accent_title: { fa: "رنگ سفارشی", en: "Custom accent", zh: "自定义强调色", ru: "Свой акцент" },
+  accent_sub: { fa: "رنگ اصلی دکمه‌ها و تأکیدهای برنامه", en: "The main color for buttons and highlights", zh: "按钮和重点元素的主色", ru: "Главный цвет кнопок и акцентов" },
+  accent_custom: { fa: "هر رنگ دلخواه", en: "Any custom color", zh: "任意颜色", ru: "Любой цвет" },
+  accent_default: { fa: "رنگ خودِ تم", en: "Theme's own color", zh: "主题自带色", ru: "Цвет самой темы" },
   set_general: { fa: "رفتار و حریم خصوصی", en: "Behavior & privacy", zh: "行为与隐私", ru: "Поведение и приватность" },
   save_history: { fa: "ذخیرهٔ تاریخچه", en: "Save history", zh: "保存历史", ru: "Сохранять историю" },
   save_history_sub: { fa: "ترجمه‌ها در تاریخچه ذخیره شوند", en: "Keep translations in history", zh: "将译文保存在历史中", ru: "Сохранять переводы в истории" },
