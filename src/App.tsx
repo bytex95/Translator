@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { AlertCircle, BadgeCheck, CheckCircle2, Info } from "lucide-react";
 import Header, { type Tab } from "./components/Header";
 import SettingsPage from "./components/SettingsPage";
-import { loadPrefs, savePrefs, SIZE_ZOOM, type UiPrefs } from "./lib/prefs";
+import { accentShades, loadPrefs, savePrefs, SIZE_ZOOM, type UiPrefs } from "./lib/prefs";
 import { fontFamilyFor, registerAllCustomFonts } from "./lib/customFont";
 import Translator from "./components/Translator";
 import Chat from "./components/Chat";
@@ -93,13 +93,24 @@ export default function App() {
     if (isDark) el.dataset.theme = darkVariant;
     else delete el.dataset.theme;
     el.dataset.font = prefs.font;
+    // رنگ تأکید دلخواه: متغیرهای طلایی تم را روی همان رنگ می‌نشاند؛ بدون انتخاب، رنگ خود تم می‌ماند
+    if (prefs.accent) {
+      const sh = accentShades(prefs.accent);
+      el.style.setProperty("--color-gold-400", sh.base);
+      el.style.setProperty("--color-gold-500", sh.strong);
+      el.style.setProperty("--color-gold-100", sh.soft);
+    } else {
+      el.style.removeProperty("--color-gold-400");
+      el.style.removeProperty("--color-gold-500");
+      el.style.removeProperty("--color-gold-100");
+    }
     if (prefs.font === "custom" && prefs.fontId) {
       el.style.setProperty("--font-custom", `"${fontFamilyFor(prefs.fontId)}"`);
     } else {
       el.style.removeProperty("--font-custom");
     }
     writeLS("salam-tr-theme", isDark ? "dark" : "light");
-  }, [isDark, darkVariant, prefs.font, prefs.fontId]);
+  }, [isDark, darkVariant, prefs.font, prefs.fontId, prefs.accent]);
 
   // اندازهٔ فونت: زوم روی کل بدنه — المنت‌های fixed هم درست سر جایشان می‌مانند
   useEffect(() => {
