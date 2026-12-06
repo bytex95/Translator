@@ -23,6 +23,8 @@ export interface UiPrefs {
   theme: ThemePref;
   /** آخرین تم تیرهٔ انتخاب‌شده؛ دکمهٔ خورشید هدر بین این و روشن جابه‌جا می‌شود */
   darkTheme: DarkTheme;
+  /** رنگ تأکید دلخواه (#rrggbb)؛ null یعنی رنگ خودِ تم */
+  accent: string | null;
 }
 
 const KEY = "salam-prefs-v1";
@@ -31,7 +33,7 @@ const SIZES: UiSize[] = ["small", "medium", "large", "xlarge"];
 const DARK_THEMES: DarkTheme[] = ["forest", "midnight", "grape", "wine"];
 
 export function loadPrefs(): UiPrefs {
-  const dflt: UiPrefs = { font: "vazir", fontId: null, size: "medium", theme: "forest", darkTheme: "forest" };
+  const dflt: UiPrefs = { font: "vazir", fontId: null, size: "medium", theme: "forest", darkTheme: "forest", accent: null };
   // مهاجرت از کلید قدیمی تم (salam-tr-theme: dark/light)
   const legacy = readLS("salam-tr-theme");
   if (legacy === "light") dflt.theme = "light";
@@ -50,6 +52,7 @@ export function loadPrefs(): UiPrefs {
       darkTheme: DARK_THEMES.includes(v.darkTheme as DarkTheme)
         ? (v.darkTheme as DarkTheme)
         : "forest",
+      accent: typeof v.accent === "string" && /^#[0-9a-fA-F]{6}$/.test(v.accent) ? v.accent.toLowerCase() : null,
     };
   } catch {
     return dflt;
@@ -58,4 +61,14 @@ export function loadPrefs(): UiPrefs {
 
 export function savePrefs(p: UiPrefs): void {
   writeLS(KEY, JSON.stringify(p));
+}
+
+/** سایه‌های رنگ تأکید برای متغیرهای طلایی تم: پایه (۴۰۰)، قوی‌تر (۵۰۰)، کم‌رنگ (۱۰۰) */
+export function accentShades(hex: string): { base: string; strong: string; soft: string } {
+  const n = parseInt(hex.slice(1), 16);
+  const ch = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  const to = (cs: number[]): string =>
+    `#${cs.map((c) => Math.max(0, Math.min(255, Math.round(c))).toString(16).padStart(2, "0")).join("")}`;
+  const mixTo = (t: number, target: number): number[] => ch.map((c) => c + (target - c) * t);
+  return { base: to(ch), strong: to(mixTo(0.18, 0)), soft: to(mixTo(0.82, 255)) };
 }
