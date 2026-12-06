@@ -406,17 +406,29 @@ function buildPrompt(src: string, tgt: string, tone: ToneId = "default"): string
 }
 
 /** پاک‌سازی خروجی مدل: حذف گیومه‌ها، برچسب‌ها و بلوک‌های تفکر */
-function clean(out: string): string {
+function clean(out: string, source = ""): string {
+  const src = source.trim();
   let s = out
     .replace(/<think>[\s\S]*?<\/think>/gi, "")
     .replace(/<thinking>[\s\S]*?<\/thinking>/gi, "")
     // بلوک تفکرِ ناتمام در انتهای پاسخ هم نباید به کاربر برسد
     .replace(/<think(?:ing)?>[\s\S]*$/i, "")
     .trim();
-  s = s.replace(/^(translation|ترجمه)\s*[:：]\s*/i, "");
+  // برچسب «Translation:» فقط وقتی حذف شود که خودِ متن مبدأ با آن شروع نشده باشد
+  const label = /^(translation|ترجمه)\s*[:：]\s*/i;
+  if (!label.test(src)) s = s.replace(label, "");
   if (/^```[\s\S]*```$/.test(s)) s = s.replace(/^```[a-z]*\n?/i, "").replace(/```$/, "").trim();
-  if ((s.startsWith('"') && s.endsWith('"')) || (s.startsWith("«") && s.endsWith("»"))) {
-    s = s.slice(1, -1).trim();
+  // گیومهٔ دور کل خروجی فقط وقتی حذف شود که مبدأ گیومه‌دار نبوده
+  // و داخلش گیومهٔ دیگری نباشد (وگرنه جمله‌های نقل‌قولی خراب می‌شوند)
+  const srcQuoted = /^["«]/.test(src) && /["»]$/.test(src);
+  const inner = s.slice(1, -1);
+  if (
+    !srcQuoted &&
+    s.length > 1 &&
+    ((s.startsWith('"') && s.endsWith('"') && !inner.includes('"')) ||
+      (s.startsWith("«") && s.endsWith("»") && !/[«»]/.test(inner)))
+  ) {
+    s = inner.trim();
   }
   return s;
 }
@@ -647,7 +659,7 @@ async function providerTranslateImpl(
     p.id === "gemini"
       ? await gemini(key, model, system, text, signal)
       : await chatCompletion(p, key, model, system, text, signal);
-  return clean(raw);
+  return clean(raw, text);
 }
 
 /** تست اتصال: یک ترجمه خیلی کوتاه با مدل مشخص؛ زمان پاسخ را برمی‌گرداند */
@@ -853,7 +865,9 @@ async function providerChatImpl(
     const data = await res.json().catch(() => null);
     const rawText = extractText(data?.choices?.[0]?.message?.content);
     if (!rawText.trim()) throw new ProviderError("generic");
-    const text = clean(rawText);
+    const text = rawText
+      .replace(/<think(?:ing)?>[\s\S]*?<\/think(?:ing)?>/gi, "")
+      .trim();
     if (!text) throw new ProviderError("generic");
     onMeta?.({ truncated: data?.choices?.[0]?.finish_reason === "length" });
     onToken(text);
