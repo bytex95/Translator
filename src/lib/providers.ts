@@ -596,12 +596,12 @@ async function gemini(
 ): Promise<string> {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
     model
-  )}:generateContent?key=${encodeURIComponent(key)}`;
+  )}:generateContent`;
   const res = await doFetch(
     url,
     {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", "x-goog-api-key": key },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: system }] },
         contents: [{ role: "user", parts: [{ text: user }] }],
@@ -785,12 +785,12 @@ async function providerChatImpl(
   if (p.id === "gemini") {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
       model
-    )}:streamGenerateContent?alt=sse&key=${encodeURIComponent(key)}`;
+    )}:streamGenerateContent?alt=sse`;
     const res = await doFetch(
       url,
       {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "x-goog-api-key": key },
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: CHAT_SYSTEM }] },
           contents: msgs.map((m) => ({
@@ -1019,8 +1019,8 @@ export async function fetchModels(settings: ApiSettings, signal?: AbortSignal): 
 
   if (p.id === "gemini") {
     const res = await doFetch(
-      `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(key)}&pageSize=200`,
-      { method: "GET" },
+      `https://generativelanguage.googleapis.com/v1beta/models?pageSize=200`,
+      { method: "GET", headers: { "x-goog-api-key": key } },
       signal
     );
     if (!res.ok) throw new ProviderError(kindFromStatus(res.status), await readError(res));
