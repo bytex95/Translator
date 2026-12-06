@@ -602,6 +602,10 @@ export default function Translator({
   }, []);
   const cmpAbortRef = useRef<AbortController | null>(null);
   const recRef = useRef<any>(null);
+  const wantListenRef = useRef(false);
+  const dictBaseRef = useRef("");
+  const latestInputRef = useRef(input);
+  latestInputRef.current = input;
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => store.set("salam-tr-src", src), [src]);
@@ -630,6 +634,7 @@ export default function Translator({
     if (active) return;
     stopSpeak();
     setSpeaking(null);
+    wantListenRef.current = false;
     try {
       recRef.current?.stop?.();
     } catch {
@@ -653,6 +658,7 @@ export default function Translator({
       abortRef.current?.abort();
       cmpAbortRef.current?.abort();
       stopSpeak();
+      wantListenRef.current = false;
       try {
         recRef.current?.stop?.();
       } catch {
@@ -883,11 +889,13 @@ export default function Translator({
 
   const toggleListen = () => {
     if (listening) {
+      wantListenRef.current = false;
       try {
         recRef.current?.stop?.();
       } catch {
         /* noop */
       }
+      setListening(false);
       return;
     }
     if (!canListen()) {
@@ -906,31 +914,63 @@ export default function Translator({
             : "en-US"
         : langByCode(src).speech;
     rec.interimResults = true;
-    rec.continuous = false;
+    rec.continuous = true;
+    // دیکتهٔ زنده و پیوسته (مثل تلگرام): کلمات هم‌زمان با حرف‌زدن توی کادر می‌آیند
+    // و تا کاربر خودش توقف نزند، با هر قطع خودکار مرورگر از نو شروع می‌شود
+    dictBaseRef.current = input;
+    wantListenRef.current = true;
     rec.onresult = (e: any) => {
-      let final = "";
-      for (let i = e.resultIndex; i < e.results.length; i++) {
-        if (e.results[i].isFinal) final += e.results[i][0].transcript;
+      let finals = "";
+      let interim = "";
+      for (let i = 0; i < e.results.length; i++) {
+        const tr = e.results[i][0].transcript;
+        if (e.results[i].isFinal) finals += tr;
+        else interim += tr;
       }
-      if (final.trim()) {
-        setInput((prev) => (prev ? `${prev} ${final.trim()}` : final.trim()).slice(0, MAX_LEN));
-      }
+      const chunk = finals + interim;
+      const base = dictBaseRef.current;
+      const sep = base && chunk && !/\s$/.test(base) && !/^\s/.test(chunk) ? " " : "";
+      setInput((base + sep + chunk).slice(0, MAX_LEN));
     };
-    rec.onend = () => setListening(false);
-    rec.onerror = (e: any) => {
+    rec.onend = () => {
+      if (wantListenRef.current) {
+        // مرورگر خودش قطع کرده؛ متن فعلی پایهٔ نشست بعدی می‌شود تا چیزی تکراری نیاید
+        dictBaseRef.current = latestInputRef.current;
+        try {
+          rec.start();
+          return;
+        } catch {
+          /* شروع مجدد نشد؛ پایین خاموش می‌شود */
+        }
+      }
       setListening(false);
+    };
+    rec.onerror = (e: any) => {
       // خطای میکروفون نباید بی‌صدا رد شود؛ نوع خطا به کاربر گفته می‌شود
       const kind = String(e?.error ?? "");
-      if (kind === "not-allowed" || kind === "service-not-allowed") notify(t("n_stt_denied"), "error");
-      else if (kind === "no-speech") notify(t("n_stt_nospeech"), "error");
-      else if (kind === "audio-capture") notify(t("n_stt_nomic"), "error");
-      else if (kind !== "aborted") notify(t("n_stt_error"), "error");
+      if (kind === "not-allowed" || kind === "service-not-allowed") {
+        wantListenRef.current = false;
+        setListening(false);
+        notify(t("n_stt_denied"), "error");
+      } else if (kind === "audio-capture") {
+        wantListenRef.current = false;
+        setListening(false);
+        notify(t("n_stt_nomic"), "error");
+      } else if (kind === "no-speech" || kind === "aborted") {
+        // در حالت پیوسته سکوت و توقف دستی خطا نیستند؛ onend تصمیم می‌گیرد
+        if (!wantListenRef.current) setListening(false);
+      } else {
+        wantListenRef.current = false;
+        setListening(false);
+        notify(t("n_stt_error"), "error");
+      }
     };
     try {
       rec.start();
       setListening(true);
       notify(t("n_listening"), "info");
     } catch {
+      wantListenRef.current = false;
       setListening(false);
       notify(t("n_stt_error"), "error");
     }
