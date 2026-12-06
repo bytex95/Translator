@@ -557,6 +557,53 @@ export default function Translator({
   const [usedEngine, setUsedEngine] = useState<EngineUsed | null>(null);
   const [api, setApi] = useState<ApiSettings>(loadApiSettings);
   const [showApi, setShowApi] = useState(false);
+  const engineBoxRef = useRef<HTMLDivElement>(null);
+  const floatBtnRef = useRef<HTMLButtonElement>(null);
+  const [floatInRange, setFloatInRange] = useState(true);
+
+  // دکمهٔ شناور فقط وقتی دیده می‌شود که مرکزش روی بازهٔ عمودی خود پنل باشد؛
+  // اگر با اسکرول از لبهٔ بالا یا پایین پنل رد شود، غیب می‌شود و با برگشت، برمی‌گردد
+  useEffect(() => {
+    if (!showApi) return;
+    let raf = 0;
+    const check = () => {
+      const panel = document.querySelector<HTMLElement>("[data-api-panel]");
+      const btn = floatBtnRef.current;
+      if (!panel || !btn) {
+        setFloatInRange(true);
+        return;
+      }
+      const r = panel.getBoundingClientRect();
+      const b = btn.getBoundingClientRect();
+      const cy = b.top + b.height / 2;
+      setFloatInRange(cy >= r.top - 2 && cy <= r.bottom + 2);
+    };
+    const schedule = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(check);
+    };
+    check();
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule);
+    const panel = document.querySelector<HTMLElement>("[data-api-panel]");
+    const ro = new ResizeObserver(schedule);
+    if (panel) ro.observe(panel);
+    return () => {
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+      ro.disconnect();
+      cancelAnimationFrame(raf);
+    };
+  }, [showApi]);
+
+  // بستن پنل با دکمهٔ شناور: نما به ابتدای بخش موتور برمی‌گردد
+  // (اسکرول بعد از تمام شدن انیمیشن بسته‌شدن پنل انجام می‌شود تا چیدمان ثابت شده باشد)
+  const closeApiPanel = () => {
+    setShowApi(false);
+    window.setTimeout(() => {
+      engineBoxRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 330);
+  };
   const [auto, setAuto] = useState(() => store.get("salam-tr-auto", "1") === "1");
   const [email, setEmail] = useState(() => store.get("salam-tr-email", ""));
   const [emailDraft, setEmailDraft] = useState(() => store.get("salam-tr-email", ""));
@@ -1445,7 +1492,7 @@ export default function Translator({
         </div>
 
         {/* engine selector */}
-        <div className="border-b border-pine-900/8 px-3 py-3 sm:px-4 dark:border-white/10">
+        <div ref={engineBoxRef} className="scroll-mt-28 border-b border-pine-900/8 px-3 py-3 sm:px-4 dark:border-white/10">
           <div className="flex items-center gap-1.5 text-[13px] font-black text-ink/50 dark:text-white/50">
             <Cpu className="h-4 w-4 text-emerald-500" />
             {t("engine_title")}
@@ -1538,11 +1585,15 @@ export default function Translator({
         {/* دکمهٔ شناور بستن پنل کلید؛ تا پنل باز است همیشه در دسترس است */}
         {showApi && active && (
           <button
+            ref={floatBtnRef}
             type="button"
-            onClick={() => setShowApi(false)}
+            onClick={closeApiPanel}
             title={t("api_close_panel")}
             aria-label={t("api_close_panel")}
-            className="fixed bottom-24 end-4 z-50 grid h-12 w-12 place-items-center rounded-full bg-gold-400 text-pine-950 shadow-xl shadow-pine-950/30 ring-1 ring-pine-950/10 transition hover:bg-gold-500 active:scale-95 dark:shadow-black/50"
+            className={cn(
+              "fixed bottom-24 end-4 z-50 grid h-12 w-12 place-items-center rounded-full bg-gold-400 text-pine-950 shadow-xl shadow-pine-950/30 ring-1 ring-pine-950/10 transition hover:bg-gold-500 active:scale-95 dark:shadow-black/50",
+              !floatInRange && "pointer-events-none invisible opacity-0"
+            )}
           >
             <ChevronUp className="h-5 w-5" strokeWidth={2.6} />
           </button>
