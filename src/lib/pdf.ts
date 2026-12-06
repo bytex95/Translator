@@ -241,6 +241,8 @@ function stamp(i18n: I18n): string {
 class Painter {
   pageCount = 0;
   jpegs: Bytes[] = [];
+  pngs: Bytes[] = [];
+  capturePng = false;
   y = TOP;
   private canvas: HTMLCanvasElement | null = null;
   private ctx: Ctx | null = null;
@@ -249,7 +251,8 @@ class Painter {
   constructor(
     readonly i18n: I18n,
     readonly dry: boolean,
-    readonly totalPages: number
+    readonly totalPages: number,
+    readonly pageH: number = H
   ) {
     const mc = document.createElement("canvas");
     mc.width = 8;
@@ -260,7 +263,7 @@ class Painter {
   }
 
   get bottom() {
-    return H - BOTTOM;
+    return this.pageH - BOTTOM;
   }
 
   async newPage() {
@@ -270,7 +273,7 @@ class Painter {
     if (this.dry) return;
     const c = document.createElement("canvas");
     c.width = W * SCALE;
-    c.height = H * SCALE;
+    c.height = this.pageH * SCALE;
     const ctx = c.getContext("2d");
     if (!ctx) throw new Error("canvas context");
     ctx.scale(SCALE, SCALE);
@@ -296,9 +299,10 @@ class Painter {
       ctx.font = font(600, 18);
       ctx.fillStyle = C.faint;
       ctx.textBaseline = "middle";
-      drawText(ctx, t("pdf_page", { a: n(this.pageCount), b: n(this.totalPages) }), W / 2, H - 78, "center", isFa);
+      drawText(ctx, t("pdf_page", { a: n(this.pageCount), b: n(this.totalPages) }), W / 2, this.pageH - 78, "center", isFa);
     }
     this.jpegs.push(await canvasToJpeg(c));
+    if (this.capturePng) this.pngs.push(await canvasToPng(c));
     c.width = 0;
     c.height = 0;
     this.canvas = null;
@@ -307,23 +311,23 @@ class Painter {
 
   /* ----- پس‌زمینه، الگو و قاب طلایی ----- */
   private background(ctx: Ctx) {
-    const g = ctx.createLinearGradient(0, 0, 0, H);
+    const g = ctx.createLinearGradient(0, 0, 0, this.pageH);
     g.addColorStop(0, "#0c2826");
     g.addColorStop(0.5, "#0e312e");
     g.addColorStop(1, "#0a2220");
     ctx.fillStyle = g;
-    ctx.fillRect(0, 0, W, H);
+    ctx.fillRect(0, 0, W, this.pageH);
 
     glow(ctx, W * 0.82, 110, 380, "rgba(228,87,46,0.16)");
-    glow(ctx, W * 0.14, H * 0.38, 360, "rgba(221,178,84,0.10)");
-    glow(ctx, W * 0.62, H * 0.96, 440, "rgba(26,90,87,0.40)");
+    glow(ctx, W * 0.14, this.pageH * 0.38, 360, "rgba(221,178,84,0.10)");
+    glow(ctx, W * 0.62, this.pageH * 0.96, 440, "rgba(26,90,87,0.40)");
 
     // الگوی گره‌چینی
     ctx.save();
     ctx.strokeStyle = "rgba(255,255,255,0.05)";
     ctx.lineWidth = 1;
     for (let cx = 48; cx < W; cx += 96) {
-      for (let cy = 48; cy < H; cy += 96) {
+      for (let cy = 48; cy < this.pageH; cy += 96) {
         ctx.beginPath();
         ctx.arc(cx, cy, 14, 0, Math.PI * 2);
         ctx.stroke();
@@ -346,17 +350,17 @@ class Painter {
     // قاب دوخطه طلایی
     ctx.strokeStyle = C.goldLine;
     ctx.lineWidth = 1.6;
-    ctx.strokeRect(FRAME, FRAME, W - FRAME * 2, H - FRAME * 2);
+    ctx.strokeRect(FRAME, FRAME, W - FRAME * 2, this.pageH - FRAME * 2);
     ctx.strokeStyle = C.goldSoft;
     ctx.lineWidth = 1;
-    ctx.strokeRect(FRAME + 9, FRAME + 9, W - (FRAME + 9) * 2, H - (FRAME + 9) * 2);
+    ctx.strokeRect(FRAME + 9, FRAME + 9, W - (FRAME + 9) * 2, this.pageH - (FRAME + 9) * 2);
 
     // تزیین گوشه‌ها
     const i = FRAME + 9;
     this.corner(ctx, i, i, 1, 1);
     this.corner(ctx, W - i, i, -1, 1);
-    this.corner(ctx, i, H - i, 1, -1);
-    this.corner(ctx, W - i, H - i, -1, -1);
+    this.corner(ctx, i, this.pageH - i, 1, -1);
+    this.corner(ctx, W - i, this.pageH - i, -1, -1);
   }
 
   private corner(ctx: Ctx, x: number, y: number, sx: number, sy: number) {
@@ -627,12 +631,40 @@ class Painter {
   footer() {
     const ctx = this.ctx;
     if (!ctx) return;
-    this.divider(ctx, H - 176);
+    this.divider(ctx, this.pageH - 176);
     ctx.font = font(500, 22);
     ctx.fillStyle = C.faint;
     ctx.textBaseline = "middle";
-    drawText(ctx, "Text Translator", W / 2, H - 130, "center", false);
+    drawText(ctx, "Text Translator", W / 2, this.pageH - 130, "center", false);
   }
+}
+
+/* ---------- تبدیل بوم به PNG ---------- */
+function canvasToPng(c: HTMLCanvasElement): Promise<Bytes> {
+  return new Promise((resolve, reject) => {
+    const fromBlob = (b: Blob | null) => {
+      if (!b) {
+        reject(new Error("toBlob failed"));
+        return;
+      }
+      const fr = new FileReader();
+      fr.onload = () => resolve(new Uint8Array(fr.result as ArrayBuffer));
+      fr.onerror = () => reject(fr.error ?? new Error("read failed"));
+      fr.readAsArrayBuffer(b);
+    };
+    try {
+      if (typeof c.toBlob === "function") {
+        c.toBlob(fromBlob, "image/png");
+      } else {
+        const bin = atob(c.toDataURL("image/png").split(",")[1] ?? "");
+        const out = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+        resolve(out);
+      }
+    } catch (e) {
+      reject(e);
+    }
+  });
 }
 
 /* ---------- تبدیل بوم به JPEG ---------- */
@@ -769,4 +801,19 @@ export async function exportTranslationPdf(input: PdfInput): Promise<void> {
   await layout(painter, input);
   if (!painter.jpegs.length) throw new Error("empty");
   download(buildPdf(painter.jpegs, W * SCALE, H * SCALE), fileName());
+}
+
+/** ساخت و دانلود عکس (PNG) ترجمه — یک کارت بلندِ یکپارچه، بدون صفحه‌بندی */
+export async function exportTranslationPng(input: PdfInput): Promise<void> {
+  await loadFonts();
+  // گذر اندازه‌گیری: ارتفاع کل محتوا روی یک صفحهٔ بسیار بلند
+  const dry = new Painter(input.i18n, true, 0, 100000);
+  await layout(dry, input);
+  // سقف امن ابعاد بوم در مرورگرهای موبایل
+  const totalH = Math.min(Math.ceil(dry.y + BOTTOM), 3800);
+  const painter = new Painter(input.i18n, false, 1, totalH);
+  painter.capturePng = true;
+  await layout(painter, input);
+  if (!painter.pngs.length) throw new Error("empty");
+  download(new Blob([painter.pngs[0] as BlobPart], { type: "image/png" }), fileName().replace(/\.pdf$/, ".png"));
 }
