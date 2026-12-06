@@ -6,12 +6,14 @@ import {
   CalendarCheck,
   Check,
   ChevronDown,
+  ChevronUp,
   ClipboardPaste,
   Copy,
   Cpu,
   Eraser,
   FileDown,
   FileText,
+  Image as ImageIcon,
   Globe,
   KeyRound,
   Languages,
@@ -72,7 +74,7 @@ import {
 } from "../lib/translator";
 import { useI18n , labelFor } from "../lib/i18n";
 import { removeLS } from "../lib/storage";
-import { exportTranslationPdf } from "../lib/pdf";
+import { exportTranslationPdf, exportTranslationPng } from "../lib/pdf";
 import { cn } from "../utils/cn";
 
 const MAX_LEN = 5000;
@@ -1131,6 +1133,33 @@ export default function Translator({
     }
   };
 
+  const exportPng = async () => {
+    if (!output.trim() || pdfBusy) return;
+    // مثل PDF: خروجی باید مالِ همین متن باشد
+    if (outputForRef.current !== null && outputForRef.current.trim() !== input.trim()) {
+      notify(t("n_pdf_stale"), "error");
+      return;
+    }
+    setPdfBusy(true);
+    try {
+      await exportTranslationPng({
+        sourceText: input,
+        translatedText: output,
+        src: src === "auto" ? detected || detectLang(input) : src,
+        tgt,
+        engine: usedEngine ?? "google",
+        providerName: providerById(api.provider).name,
+        modelName: shortModel(activeModel(api)),
+        i18n,
+      });
+      notify(t("n_png_done"), "success");
+    } catch {
+      notify(t("n_png_err"), "error");
+    } finally {
+      setPdfBusy(false);
+    }
+  };
+
   const exportTxt = () => {
     if (!output.trim()) return;
     // مثل PDF: خروجی باید مالِ همین متن باشد
@@ -1506,6 +1535,19 @@ export default function Translator({
           </AnimatePresence>
         </div>
 
+        {/* دکمهٔ شناور بستن پنل کلید؛ تا پنل باز است همیشه در دسترس است */}
+        {showApi && active && (
+          <button
+            type="button"
+            onClick={() => setShowApi(false)}
+            title={t("api_close_panel")}
+            aria-label={t("api_close_panel")}
+            className="fixed bottom-24 end-4 z-50 grid h-12 w-12 place-items-center rounded-full bg-gold-400 text-pine-950 shadow-xl shadow-pine-950/30 ring-1 ring-pine-950/10 transition hover:bg-gold-500 active:scale-95 dark:shadow-black/50"
+          >
+            <ChevronUp className="h-5 w-5" strokeWidth={2.6} />
+          </button>
+        )}
+
         {/* panes */}
         <div className="grid lg:grid-cols-2">
           {/* source */}
@@ -1722,6 +1764,19 @@ export default function Translator({
                       <span className="flex-1">
                         <span className="block text-[13.5px] font-extrabold text-pine-950 dark:text-white">{t("dl_txt")}</span>
                         <span className="block text-[11px] font-bold text-pine-950/50 dark:text-white/50">{t("dl_txt_sub")}</span>
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setDlOpen(false); void exportPng(); }}
+                      disabled={pdfBusy}
+                      className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-start transition hover:bg-pine-950/5 dark:hover:bg-white/8"
+                    >
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-pine-950/5 text-gold-600 dark:bg-white/8 dark:text-gold-400">
+                        <ImageIcon className="h-4 w-4" />
+                      </span>
+                      <span className="flex-1">
+                        <span className="block text-[13.5px] font-extrabold text-pine-950 dark:text-white">{t("dl_png")}</span>
                       </span>
                     </button>
                   </div>
