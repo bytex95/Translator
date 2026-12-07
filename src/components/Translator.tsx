@@ -764,6 +764,15 @@ export default function Translator({
     });
   };
 
+  // مدل رایگان محدود شده و خودکار عوض شده: انتخاب تازه ذخیره و به کاربر گفته می‌شود
+  const handleModelSwitch = useCallback(
+    (model: string) => {
+      setApi((prev) => ({ ...prev, models: { ...prev.models, [prev.provider]: model } }));
+      notify(t("n_model_switched", { model: shortModel(model) }), "info");
+    },
+    [notify, t]
+  );
+
   const doTranslate = useCallback(
     async (text?: string, s?: string, tg?: string, saveHist = true) => {
       const value = (text ?? input).trim();
@@ -816,6 +825,7 @@ export default function Translator({
           api,
           signal: ctrl.signal,
           onProgress: (done, total) => setProgress({ done, total }),
+          onModelSwitch: handleModelSwitch,
           onFallback: (failed) =>
             notify(
               failed === "custom"
@@ -880,7 +890,7 @@ export default function Translator({
         if (abortRef.current === ctrl) setLoading(false);
       }
     },
-    [input, src, tgt, engine, email, api, notify, t, ln, lang, cancelInFlight]
+    [input, src, tgt, engine, email, api, notify, t, ln, lang, cancelInFlight, handleModelSwitch]
   );
 
   // auto translate (debounced)
@@ -1307,6 +1317,7 @@ export default function Translator({
             email: email || undefined,
             api,
             signal: ctrl.signal,
+            onModelSwitch: handleModelSwitch,
           });
           if (ctrl.signal.aborted) return;
           if (r.engine !== eng) {
@@ -1342,7 +1353,7 @@ export default function Translator({
         }
       })
     );
-  }, [input, output, src, tgt, email, api, cmpKey, cmpRuns, t]);
+  }, [input, output, src, tgt, email, api, cmpKey, cmpRuns, t, handleModelSwitch]);
 
   const toggleCompare = () => {
     if (!cmpOpen) void runCompare();
