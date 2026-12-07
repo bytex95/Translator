@@ -600,7 +600,7 @@ export default function Chat({ notify, onSetupKey, active }: Props) {
               <p className="truncate text-[12px] font-medium text-ink/50 dark:text-white/50">{t("chat_subtitle")}</p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           {ready && (
             <div className="relative min-w-0 flex-1">
               <button
@@ -700,6 +700,7 @@ export default function Chat({ notify, onSetupKey, active }: Props) {
               )}
             </div>
           )}
+          <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={() => setSheetOpen(true)}
@@ -726,6 +727,7 @@ export default function Chat({ notify, onSetupKey, active }: Props) {
               {armClear ? t("chat_clear_confirm") : t("chat_clear")}
             </button>
           )}
+          </div>
           </div>
         </div>
 
@@ -772,7 +774,7 @@ export default function Chat({ notify, onSetupKey, active }: Props) {
                 const el = e.currentTarget;
                 stickRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
               }}
-              className="h-[52vh] min-h-[320px] overflow-y-auto scroll-smooth p-4 sm:p-5"
+              className="h-[60vh] min-h-[320px] overflow-y-auto scroll-smooth p-4 sm:h-[52vh] sm:p-5"
             >
               {msgs.length === 0 ? (
                 <div className="flex h-full flex-col items-center justify-center text-center">
