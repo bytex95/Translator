@@ -655,6 +655,8 @@ export interface TranslateOptions {
   signal?: AbortSignal;
   onProgress?: (done: number, total: number) => void;
   onFallback?: (failed: EngineUsed) => void;
+  /** مدل رایگان محدود شده و خودکار به مدل بعدی تغییر کرده است */
+  onModelSwitch?: (model: string) => void;
 }
 
 const CUSTOM_CHUNK = 3500;
@@ -687,6 +689,8 @@ async function runEngine(
   opts.onProgress?.(0, total);
 
   const guessed = src === "auto" ? detectLang(text) : src;
+  // اگر مدل وسط ترجمهٔ چندتکه‌ای عوض شد، تکه‌های بعدی با همان مدل تازه می‌روند
+  let api = opts.api;
   let detected = "";
   let done = 0;
   let firstAlternatives: string[] = [];
@@ -702,8 +706,11 @@ async function runEngine(
     if (engine === "google") {
       r = await googleChunk(p, src === "auto" ? "auto" : src, tgt, opts.signal);
     } else if (engine === "custom") {
-      if (!opts.api || !hasActiveKey(opts.api)) throw new ProviderError("unauthorized");
-      const out = await providerTranslate(opts.api, p, src, tgt, opts.signal);
+      if (!api || !hasActiveKey(api)) throw new ProviderError("unauthorized");
+      const out = await providerTranslate(api, p, src, tgt, opts.signal, (model) => {
+        if (api) api = { ...api, models: { ...api.models, [api.provider]: model } };
+        opts.onModelSwitch?.(model);
+      });
       r = { text: out, detected: guessed, alternatives: [] };
     } else {
       r = await myMemoryChunk(p, guessed, tgt, opts.email || undefined, opts.signal);
