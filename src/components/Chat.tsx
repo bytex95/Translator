@@ -378,6 +378,16 @@ export default function Chat({ notify, onSetupKey, active }: Props) {
         ctrl.signal,
         (info) => {
           if (info.truncated) truncated = true;
+        },
+        (model) => {
+          const fresh = loadApiSettings();
+          const next: ApiSettings = {
+            ...fresh,
+            models: { ...fresh.models, [fresh.provider]: model },
+          };
+          saveApiSettings(next);
+          setApi(next);
+          notify(t("n_model_switched", { model: shortModel(model) }), "info");
         }
       );
       // پاسخ به‌خاطر سقف توکن/فیلتر بریده شده؛ «متوقف شد» می‌خورد تا کامل به نظر نرسد
