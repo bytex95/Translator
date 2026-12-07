@@ -622,24 +622,60 @@ async function gemini(
   return text;
 }
 
+/**
+ * زنجیرهٔ مدل‌های رایگان OpenRouter برای تعویض خودکار هنگام محدودیت (429)؛
+ * ترتیب همان ترتیب فهرست مدل‌های برنامه است و همه رایگان‌اند تا هزینه‌ای اضافه نشود
+ */
+const OPENROUTER_FREE_CHAIN = [
+  "google/gemma-4-31b-it:free",
+  "~recursive/flint-latest:free",
+  "nvidia/nemotron-3-ultra-550b-a55b:free",
+  "openrouter/free",
+];
+
+const isOpenRouterFree = (model: string): boolean =>
+  model.endsWith(":free") || model === "openrouter/free";
+
+/** مدل‌های رایگان بعدی بعد از مدل فعلی (برای تلاش دوباره هنگام 429) */
+function nextFreeModels(current: string): string[] {
+  const i = OPENROUTER_FREE_CHAIN.indexOf(current);
+  if (i >= 0) return OPENROUTER_FREE_CHAIN.slice(i + 1);
+  return OPENROUTER_FREE_CHAIN.filter((m) => m !== current);
+}
+
 /** ترجمه یک تکه متن با سرویس انتخابی */
 export async function providerTranslate(
   settings: ApiSettings,
   text: string,
   src: string,
   tgt: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  onModelSwitch?: (model: string) => void
 ): Promise<string> {
   // یادگیری از خطا: خطای «مدل» علامت می‌زند؛ موفقیت، علامت قبلی را پاک می‌کند
   const p0 = providerById(settings.provider);
-  const mdl = activeModel(settings);
-  try {
-    const out = await providerTranslateImpl(settings, text, src, tgt, signal);
-    clearModelBroken(p0.id, mdl);
-    return out;
-  } catch (e) {
-    if (e instanceof ProviderError && e.kind === "model") markModelBroken(p0.id, mdl);
-    throw e;
+  let current = settings;
+  // مدل رایگان OpenRouter اگر محدود شده باشد (429)، خودکار سراغ مدل رایگان بعدی می‌رود
+  const candidates =
+    onModelSwitch && p0.id === "openrouter" && isOpenRouterFree(activeModel(settings))
+      ? nextFreeModels(activeModel(settings))
+      : [];
+  for (let attempt = 0; ; attempt++) {
+    const mdl = activeModel(current);
+    try {
+      const out = await providerTranslateImpl(current, text, src, tgt, signal);
+      clearModelBroken(p0.id, mdl);
+      return out;
+    } catch (e) {
+      if (e instanceof ProviderError && e.kind === "model") markModelBroken(p0.id, mdl);
+      const next =
+        e instanceof ProviderError && e.kind === "ratelimit" && attempt < 2
+          ? candidates[attempt]
+          : undefined;
+      if (!next) throw e;
+      current = { ...current, models: { ...current.models, [p0.id]: next } };
+      onModelSwitch?.(next);
+    }
   }
 }
 
