@@ -186,6 +186,7 @@ export const dict = {
   n_api_generic: { fa: "{provider} پاسخ معتبری نداد؛ دوباره تلاش کن", en: "{provider} returned an invalid response; try again" , zh: "{provider} 未返回有效响应，请重试", ru: "{provider} вернул некорректный ответ; попробуйте ещё раз" },
   n_api_balance: { fa: "اعتبار این کلید تمام شده؛ کلید را شارژ کن یا کلید دیگری بگذار", en: "This key is out of credit; top it up or use another key" , zh: "此密钥余额已用完，请充值或更换密钥", ru: "Баланс этого ключа закончился; пополните его или используйте другой ключ" },
   n_fallback_custom: { fa: "{provider} پاسخ نداد؛ با گوگل ترجمه می‌شود", en: "{provider} didn't respond; falling back to Google" , zh: "{provider} 未响应，改用 Google 翻译", ru: "{provider} не ответил; перевод через Google" },
+  n_model_switched: { fa: "مدل محدود شده بود؛ خودکار به {model} تغییر کرد", en: "Model was rate-limited; switched to {model} automatically" , zh: "模型受限，已自动切换到 {model}", ru: "Модель была ограничена; автоматически переключено на {model}" },
 
   /* ---------- چت با هوش مصنوعی ---------- */
   nav_chat: { fa: "چت", en: "Chat" , zh: "聊天", ru: "Чат" },
