@@ -844,18 +844,44 @@ export async function providerChat(
   history: ChatMessage[],
   onToken: (t: string) => void,
   signal?: AbortSignal,
-  onMeta?: (info: { truncated: boolean }) => void
+  onMeta?: (info: { truncated: boolean }) => void,
+  onModelSwitch?: (model: string) => void
 ): Promise<string> {
   // یادگیری از خطا: مثل providerTranslate
   const p0 = providerById(settings.provider);
-  const mdl = activeModel(settings);
-  try {
-    const out = await providerChatImpl(settings, history, onToken, signal, onMeta);
-    clearModelBroken(p0.id, mdl);
-    return out;
-  } catch (e) {
-    if (e instanceof ProviderError && e.kind === "model") markModelBroken(p0.id, mdl);
-    throw e;
+  let current = settings;
+  // مدل رایگان OpenRouter اگر پیش از رسیدن پاسخ محدود شده باشد (429)،
+  // خودکار سراغ مدل رایگان بعدی می‌رود؛ اگر بخشی از پاسخ رسیده باشد تکرار نمی‌شود
+  const candidates =
+    onModelSwitch && p0.id === "openrouter" && isOpenRouterFree(activeModel(settings))
+      ? nextFreeModels(activeModel(settings))
+      : [];
+  for (let attempt = 0; ; attempt++) {
+    const mdl = activeModel(current);
+    let emitted = 0;
+    try {
+      const out = await providerChatImpl(
+        current,
+        history,
+        (tok) => {
+          emitted += tok.length;
+          onToken(tok);
+        },
+        signal,
+        onMeta
+      );
+      clearModelBroken(p0.id, mdl);
+      return out;
+    } catch (e) {
+      if (e instanceof ProviderError && e.kind === "model") markModelBroken(p0.id, mdl);
+      const next =
+        e instanceof ProviderError && e.kind === "ratelimit" && emitted === 0 && attempt < 2
+          ? candidates[attempt]
+          : undefined;
+      if (!next) throw e;
+      current = { ...current, models: { ...current.models, [p0.id]: next } };
+      onModelSwitch?.(next);
+    }
   }
 }
 
